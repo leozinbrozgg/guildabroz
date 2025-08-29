@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guilda BROZ</title>
+    <!-- Tailwind CSS CDN for modern styling and responsiveness -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            /* Adicionado o background-image com o link fornecido */
+            background-image: url('https://i.imgur.com/SXM09ki.png');
+            background-size: cover; /* Faz a imagem cobrir toda a área */
+            background-position: center; /* Centraliza a imagem */
+            background-repeat: no-repeat; /* Impede a repetição da imagem */
+            background-attachment: fixed; /* Fixa a imagem de fundo durante a rolagem */
+        }
+        /* Custom fade-in animation for the generated tag */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        /* Toast notification animations */
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes slideOutRight {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+
+        .toast-enter {
+            animation: slideInRight 0.3s ease-out forwards;
+        }
+        .toast-exit {
+            animation: slideOutRight 0.3s ease-in forwards;
+        }
+    </style>
+</head>
+<body class="text-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="flex flex-col items-center justify-center w-full max-w-md bg-gray-800 bg-opacity-90 rounded-xl shadow-lg p-8 space-y-6 md:p-10">
+        <!-- Guild Logo updated src to use the new imgur link -->
+        <img
+            src="https://i.imgur.com/FgDHFeD.png"
+            alt="Logo da Guilda BROZ"
+            class="w-32 h-32 md:w-40 md:h-40 object-cover rounded-full mb-4 shadow-lg"
+            onerror="this.onerror=null;this.src='https://placehold.co/160x160/2d3748/cbd5e0?text=Logo';"
+        >
+        <!-- End of Logo addition -->
+
+        <h1 class="text-4xl md:text-5xl font-extrabold text-teal-400 mb-6 text-center">
+            Guilda BROZ
+        </h1>
+
+        <div class="w-full">
+            <label for="gameNick" class="block text-lg font-medium text-gray-300 mb-2">
+                Digite seu nick de jogo:
+            </label>
+            <input
+                type="text"
+                id="gameNick"
+                placeholder="Seu nick aqui"
+                class="w-full px-5 py-3 rounded-lg bg-gray-700 border border-gray-600 focus:outline-none focus:ring-2 focus:ring-teal-500 text-lg text-gray-100 placeholder-gray-400 transition duration-200 ease-in-out shadow-inner"
+            >
+        </div>
+
+        <button
+            id="generateTagBtn"
+            class="w-full px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg rounded-lg shadow-md transition duration-300 ease-in-out transform hover:-translate-y-1 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 focus:ring-offset-gray-800"
+        >
+            Gerar Novo Nick com TAG!
+        </button>
+
+        <div id="tagDisplayContainer" class="w-full text-center min-h-[4rem] flex flex-col items-center justify-center space-y-4">
+            <div id="generatedNickItem" class="hidden w-full max-w-sm bg-gray-700 rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4 overflow-hidden">
+                <p id="generatedTag" class="text-2xl md:text-3xl font-extrabold text-teal-300 text-center md:text-left flex-grow whitespace-nowrap overflow-hidden text-ellipsis min-w-0"></p>
+                <button
+                    id="copyTagBtn"
+                    class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base rounded-lg shadow-md transition duration-300 ease-in-out transform hover:-translate-y-0.5 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-800 w-full md:w-auto whitespace-nowrap"
+                >
+                    Copiar TAG
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Structure -->
+    <div id="toastNotification" class="fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg flex items-center space-x-3 hidden opacity-0 transition-opacity duration-300 ease-out">
+        <svg id="toastIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <!-- Icon will change based on type (success/error) -->
+        </svg>
+        <p id="toastMessage" class="font-medium text-white"></p>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const gameNickInput = document.getElementById('gameNick');
+            const generateTagBtn = document.getElementById('generateTagBtn');
+            const generatedTagP = document.getElementById('generatedTag');
+            const copyTagBtn = document.getElementById('copyTagBtn');
+            const generatedNickItem = document.getElementById('generatedNickItem'); // The new div for list item style
+
+            // Toast Elements
+            const toastNotification = document.getElementById('toastNotification');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            // The fixed TAG prefix. This can be easily modified here.
+            const TAG_PREFIX = "BRZﾠ"; // "ﾠ" is the special invisible space character
+
+            let toastTimeout; // To clear previous timeouts
+
+            /**
+             * Shows a toast notification.
+             * @param {string} message - The message content of the toast.
+             * @param {'success'|'error'} type - The type of notification ('success' or 'error').
+             */
+            function showToast(message, type) {
+                // Clear any existing timeout to prevent overlapping toasts
+                clearTimeout(toastTimeout);
+
+                toastMessage.textContent = message;
+
+                // Reset classes for styling and animation
+                toastNotification.classList.remove('hidden', 'bg-green-600', 'bg-red-600', 'toast-exit');
+                toastIcon.innerHTML = ''; // Clear previous icon
+
+                if (type === 'success') {
+                    toastNotification.classList.add('bg-green-600');
+                    toastIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>`; // Checkmark icon
+                } else if (type === 'error') {
+                    toastNotification.classList.add('bg-red-600');
+                    toastIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path>`; // X-circle icon
+                }
+
+                toastNotification.classList.add('toast-enter'); // Start entry animation
+                toastNotification.classList.remove('opacity-0'); // Ensure visible
+                toastNotification.classList.add('opacity-100'); // Fully opaque for animation
+
+                toastTimeout = setTimeout(() => {
+                    toastNotification.classList.remove('toast-enter');
+                    toastNotification.classList.add('toast-exit'); // Start exit animation
+                    toastNotification.classList.remove('opacity-100'); // Fade out
+                    toastNotification.classList.add('opacity-0'); // Ensure it becomes fully transparent
+
+                    // Hide after animation completes
+                    toastNotification.addEventListener('animationend', function handler() {
+                        if (toastNotification.classList.contains('toast-exit')) {
+                            toastNotification.classList.add('hidden');
+                            toastNotification.removeEventListener('animationend', handler);
+                        }
+                    });
+                }, 3000); // Hide after 3 seconds
+            }
+
+            // Event listener for "Gerar Novo Nick com TAG!" button
+            generateTagBtn.addEventListener('click', () => {
+                const userNick = gameNickInput.value.trim(); // Get input value and remove leading/trailing spaces
+
+                if (userNick) {
+                    const finalTag = TAG_PREFIX + userNick;
+                    generatedTagP.textContent = finalTag;
+
+                    // Re-trigger fade-in animation for the tag
+                    generatedTagP.classList.remove('fade-in');
+                    void generatedTagP.offsetWidth; // Force reflow
+                    generatedTagP.classList.add('fade-in');
+
+                    generatedNickItem.classList.remove('hidden'); // Show the list item containing tag and copy button
+                    showToast("Novo nick gerado com TAG!", 'success'); // Show success toast
+                } else {
+                    generatedTagP.textContent = ""; // Clear any previous tag
+                    generatedNickItem.classList.add('hidden'); // Hide the list item if input is empty
+                    showToast("Por favor, digite seu nick.", 'error'); // Show error toast
+                }
+            });
+
+            // Event listener for "Copiar TAG" button
+            copyTagBtn.addEventListener('click', () => {
+                const tagToCopy = generatedTagP.textContent;
+                // Using document.execCommand('copy') for better iframe compatibility
+                const textArea = document.createElement('textarea');
+                textArea.value = tagToCopy;
+                textArea.style.position = 'fixed'; // Avoid scrolling to bottom
+                textArea.style.left = '-9999px'; // Move off-screen
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast("Nick copiado com sucesso para a área de transferência!", 'success'); // Show copy success toast
+                } catch (err) {
+                    console.error('Failed to copy text: ', err);
+                    showToast("Não foi possível copiar o nick. Tente novamente.", 'error'); // Show copy error modal
+                }
+                document.body.removeChild(textArea); // Clean up the temporary textarea
+            });
+
+            // Optional: Clear previous state when user starts typing again
+            gameNickInput.addEventListener('input', () => {
+                // Clear any previous tag and hide the list item when the user types
+                generatedTagP.textContent = "";
+                generatedNickItem.classList.add('hidden');
+                // The toast disappears automatically, so no need to hide it here explicitly unless we want to interrupt it
+            });
+        });
+    </script>
+</body>
+</html>
